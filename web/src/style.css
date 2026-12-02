@@ -418,6 +418,9 @@ summary {
 .table-wrap {
   overflow: auto;
 }
+.table-wrap table {
+  min-width: 600px;
+}
 table {
   width: 100%;
   border-collapse: collapse;
