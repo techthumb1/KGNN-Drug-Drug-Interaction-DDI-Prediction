@@ -1,0 +1,29 @@
+services:
+  database:
+    image: postgres:18-bookworm
+    environment:
+      POSTGRES_DB: workbench
+      POSTGRES_USER: workbench
+      POSTGRES_PASSWORD: ${WORKBENCH_DB_PASSWORD:?Set WORKBENCH_DB_PASSWORD}
+    volumes:
+      - workbench-postgres:/var/lib/postgresql
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U workbench -d workbench"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+  workbench:
+    build:
+      context: .
+      dockerfile: Dockerfile.workbench
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      WORKBENCH_DATABASE_URL: postgresql+psycopg://workbench:${WORKBENCH_DB_PASSWORD}@database:5432/workbench
+    depends_on:
+      database:
+        condition: service_healthy
+    restart: unless-stopped
+volumes:
+  workbench-postgres:

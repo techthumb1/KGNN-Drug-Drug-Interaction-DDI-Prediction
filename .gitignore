@@ -201,3 +201,9 @@ models/*.pt
 models/*.evaluation.json
 predictions_v2_log.csv
 artifacts/notebooks/
+.workbench/
+web/node_modules/
+web/test-results/
+web/playwright-report/
+research-runs/
+*.tsbuildinfo

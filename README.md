@@ -1,4 +1,19 @@
-# BioKG Research Demo
+# Biomedical Research Workbench and BioKG Demo
+
+The new workbench brings drug identities, molecular structures, recorded targets and versioned label passages into one investigation. Its FastAPI service and React/TypeScript interface run independently of the original Flask demo. [Development and run instructions](docs/workbench-development.md) explain the evidence workflow, source coverage and current model status.
+
+Three development paths are implemented: source-backed evidence retrieval with an optional ToolUniverse tool; an independently written CSK-inspired multimodal experiment with modality comparisons; and a pinned adapter for the official Flock relation checkpoint. The new predictors remain research candidates. Compatibility tests are not biomedical benchmarks, and no new predictor is enabled in the workbench.
+
+```bash
+uv sync --frozen --python 3.12
+npm --prefix web ci
+npm --prefix web run build
+uv run --frozen uvicorn workbench.api:app --host 127.0.0.1 --port 8000
+```
+
+Open `http://127.0.0.1:8000` and use the simvastatin + clarithromycin example for a real-source investigation. The existing Fly.io deployment below still serves the original BioKG application. [Publication update text](docs/publication-update.md) connects the two previously published articles to this development phase.
+
+## Original BioKG application
 
 **[Open the live demo](https://kgnn-drug-drug-interaction-ddi-prediction-falling-sunset-9369.fly.dev/)** — publicly hosted on Fly.io.
 

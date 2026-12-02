@@ -1,0 +1,80 @@
+name: Biomedical workbench
+
+on:
+  pull_request:
+  push:
+    branches: [main, feat/biomedical-research-workbench]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: workbench
+          POSTGRES_PASSWORD: ci-test-only
+          POSTGRES_DB: workbench
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U workbench -d workbench"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.9"
+          python-version: "3.12"
+      - run: uv sync --frozen --all-extras
+      - run: uv run --frozen ruff check workbench tests/workbench
+      - run: uv run --frozen ruff format --check workbench tests/workbench
+      - run: .venv/bin/python -m pytest -q
+        env:
+          WORKBENCH_TEST_DATABASE_URL: postgresql+psycopg://workbench:ci-test-only@localhost:5432/workbench
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.9"
+          python-version: "3.12"
+      - run: uv sync --frozen
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - run: npm run build
+        working-directory: web
+      - run: npm test
+        working-directory: web
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - run: npm run test:e2e
+        working-directory: web
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: workbench-browser-failures
+          path: web/test-results
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f Dockerfile.workbench -t biomedical-workbench:ci .
+      - name: Verify container health
+        run: |
+          docker run -d --name workbench -p 8000:8000 biomedical-workbench:ci
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://localhost:8000/api/v1/health; then exit 0; fi
+            sleep 2
+          done
+          docker logs workbench
+          exit 1

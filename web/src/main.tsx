@@ -1,0 +1,412 @@
+import React, { lazy, Suspense, useCallback, useState } from "react";
+import { createRoot } from "react-dom/client";
+const EvidenceGraph = lazy(() =>
+  import("./Graph").then((module) => ({ default: module.EvidenceGraph })),
+);
+import type { Investigation } from "./types";
+import "./style.css";
+
+function App() {
+  const [a, setA] = useState(""),
+    [b, setB] = useState("");
+  const [run, setRun] = useState<Investigation | null>(null),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
+  const select = useCallback((ids: string[]) => {
+    setSelected(ids);
+    document
+      .getElementById("source-evidence")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
+  async function investigate(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setRun(null);
+    setSelected([]);
+    try {
+      const response = await fetch("/api/v1/investigations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ drug_a: a, drug_b: b }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        const detail = data.detail;
+        throw new Error(
+          typeof detail === "string"
+            ? detail
+            : detail?.message || "Check both drug names and try again.",
+        );
+      }
+      setRun(data);
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "The request could not be completed.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  function exportRun() {
+    if (!run) return;
+    const blob = new Blob([JSON.stringify(run, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `investigation-${run.id}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+  const evidence =
+    run?.evidence.filter((e) => !selected.length || selected.includes(e.id)) ||
+    [];
+  return (
+    <>
+      <header>
+        <a href="/" className="brand">
+          <span className="brand-mark">B</span>
+          <span>
+            BIOMEDICAL<span className="brand-sub">RESEARCH WORKBENCH</span>
+          </span>
+        </a>
+        <a href="https://github.com/techthumb1/KGNN-Drug-Drug-Interaction-DDI-Prediction">
+          Project & research ↗
+        </a>
+      </header>
+      <main>
+        <section className="intro">
+          <div className="eyebrow">
+            MOLECULES · RELATIONSHIPS · SOURCE EVIDENCE
+          </div>
+          <h1>
+            Follow the evidence
+            <br />
+            between two drugs.
+          </h1>
+          <p>
+            Bring molecular structures, recorded targets and drug-label passages
+            into one view, with each connection linked to its source.
+          </p>
+        </section>
+        <form onSubmit={investigate} className="search-panel">
+          <div>
+            <label htmlFor="drug-a">First medication</label>
+            <input
+              id="drug-a"
+              required
+              minLength={2}
+              maxLength={120}
+              value={a}
+              onChange={(e) => setA(e.target.value)}
+              placeholder="Enter a drug or ingredient"
+              autoComplete="off"
+            />
+          </div>
+          <span className="pair-sign" aria-hidden="true">
+            +
+          </span>
+          <div>
+            <label htmlFor="drug-b">Second medication</label>
+            <input
+              id="drug-b"
+              required
+              minLength={2}
+              maxLength={120}
+              value={b}
+              onChange={(e) => setB(e.target.value)}
+              placeholder="Enter a drug or ingredient"
+              autoComplete="off"
+            />
+          </div>
+          <button disabled={busy} type="submit">
+            {busy ? "Retrieving evidence…" : "Investigate pair →"}
+          </button>
+          <div className="example">
+            Example:{" "}
+            <button
+              type="button"
+              onClick={() => {
+                setA("simvastatin");
+                setB("clarithromycin");
+              }}
+            >
+              simvastatin + clarithromycin
+            </button>
+            <span>
+              Ingredient-level research; not a clinical decision tool.
+            </span>
+          </div>
+        </form>
+        {busy && (
+          <div className="loading" role="status">
+            <span className="pulse" />
+            Checking identifiers and retrieving public source records. A first
+            lookup may take a minute.
+          </div>
+        )}
+        {error && (
+          <div className="error" role="alert">
+            {error}
+          </div>
+        )}
+        {!run && !busy && (
+          <section className="empty">
+            <div>
+              <span className="step">01 / IDENTIFY</span>
+              <h2>Start with the ingredient</h2>
+              <p>
+                RxNorm normalizes names before PubChem supplies the
+                corresponding chemical structure.
+              </p>
+            </div>
+            <div>
+              <span className="step">02 / CONNECT</span>
+              <h2>Inspect recorded links</h2>
+              <p>
+                Explore Open Targets mechanisms and passages from selected
+                DailyMed labels.
+              </p>
+            </div>
+            <div>
+              <span className="step">03 / TRACE</span>
+              <h2>Read the original wording</h2>
+              <p>
+                Every retrieved passage carries its source, retrieval date,
+                label version and content hash.
+              </p>
+            </div>
+          </section>
+        )}
+        {run && (
+          <>
+            <section className="run-heading">
+              <div>
+                <span className="eyebrow">INVESTIGATION</span>
+                <h2>{run.drugs.map((d) => d.name).join(" + ")}</h2>
+                <p>
+                  {new Date(run.created_at).toLocaleString()} ·{" "}
+                  {run.status === "partial"
+                    ? "Partial source coverage"
+                    : "Selected source requests complete"}
+                </p>
+              </div>
+              <button className="secondary" onClick={exportRun}>
+                Export evidence JSON ↓
+              </button>
+            </section>
+            <div className="molecules">
+              {run.drugs.map((d) => (
+                <article className="molecule card" key={d.rxcui}>
+                  <div>
+                    <span className="eyebrow">NORMALIZED INGREDIENT</span>
+                    <h3>{d.name}</h3>
+                    <p>
+                      RxNorm {d.rxcui}
+                      {d.compound ? ` · PubChem CID ${d.compound.cid}` : ""}
+                    </p>
+                    {d.query.toLowerCase() !== d.name.toLowerCase() && (
+                      <p>
+                        Entered as {d.query}; resolved through{" "}
+                        {d.normalized_from}.
+                      </p>
+                    )}
+                    {d.compound ? (
+                      <>
+                        <p className="formula">
+                          {d.compound.formula}{" "}
+                          <span>{d.compound.molecular_weight} g/mol</span>
+                        </p>
+                        <a
+                          href={`https://pubchem.ncbi.nlm.nih.gov/compound/${d.compound.cid}`}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          View compound ↗
+                        </a>
+                      </>
+                    ) : (
+                      <p>Compound structure unavailable for this run.</p>
+                    )}
+                  </div>
+                  {d.compound && (
+                    <img
+                      src={`/api/v1/compounds/${d.compound.cid}/image`}
+                      alt={`2D molecular structure of ${d.name}`}
+                      loading="lazy"
+                    />
+                  )}
+                </article>
+              ))}
+            </div>
+            <section className="summary card">
+              <span className="eyebrow">RETRIEVAL SUMMARY</span>
+              {run.statements.map((s, i) => (
+                <p key={i}>
+                  {s.text}
+                  {s.evidence_ids.length > 0 && (
+                    <>
+                      {" "}
+                      <button
+                        className="text-button"
+                        onClick={() => select(s.evidence_ids)}
+                      >
+                        View passages ↗
+                      </button>
+                    </>
+                  )}
+                </p>
+              ))}
+              <p className="muted">{run.scope}</p>
+            </section>
+            <section className="graph-panel card">
+              <div className="section-head">
+                <div>
+                  <span className="eyebrow">RECORDED CONTEXT</span>
+                  <h2>Evidence connections</h2>
+                </div>
+                <span className="legend">
+                  ● Ingredient <span>◆ Target</span> ○ Source passage
+                </span>
+              </div>
+              <Suspense fallback={<div className="graph">Loading graph…</div>}>
+                <EvidenceGraph run={run} onSelect={select} />
+              </Suspense>
+              <p className="muted">
+                Passages are grouped by label document. Select a connection to
+                read its evidence. Label mentions show where an ingredient
+                appears; they do not establish a biological mechanism.
+              </p>
+              <details>
+                <summary>
+                  Accessible relationship list ({run.edges.length})
+                </summary>
+                <ul className="relations">
+                  {run.edges.map((e) => (
+                    <li key={e.id}>
+                      <button onClick={() => select(e.evidence_ids)}>
+                        {run.nodes.find((n) => n.id === e.source)?.label} →{" "}
+                        {e.label} →{" "}
+                        {run.nodes.find((n) => n.id === e.target)?.label}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            </section>
+            <section id="source-evidence">
+              <div className="section-head">
+                <div>
+                  <span className="eyebrow">SOURCE RECORDS</span>
+                  <h2>
+                    Read the evidence{" "}
+                    <span className="count">{evidence.length}</span>
+                  </h2>
+                </div>
+                {selected.length > 0 && (
+                  <button className="secondary" onClick={() => setSelected([])}>
+                    Show all evidence
+                  </button>
+                )}
+              </div>
+              {evidence.length === 0 && (
+                <p className="card">
+                  No matching evidence in this view. Consult the coverage table
+                  below.
+                </p>
+              )}
+              <div className="evidence-grid">
+                {evidence.map((e) => (
+                  <article className="evidence card" key={e.id}>
+                    <div className="source-tag">
+                      {e.source.source}
+                      {e.source.version
+                        ? ` · Label version ${e.source.version}`
+                        : ""}
+                    </div>
+                    <h3>{e.section}</h3>
+                    <p className="record-title">{e.title}</p>
+                    <div className="passage">{e.text}</div>
+                    <a href={e.source.url} target="_blank" rel="noreferrer">
+                      Open source record ↗
+                    </a>
+                    <details>
+                      <summary>Provenance & retrieval</summary>
+                      <p>
+                        Retrieved{" "}
+                        {new Date(e.source.retrieved_at).toLocaleString()}
+                      </p>
+                      <p>
+                        The source link may show a newer record. This
+                        investigation preserves the retrieved passage and
+                        content hash.
+                      </p>
+                      <code>SHA-256 {e.source.sha256}</code>
+                      <a href={`/api/v1/sources/${e.source.id}`} download>
+                        Download retrieved source
+                      </a>
+                    </details>
+                  </article>
+                ))}
+              </div>
+            </section>
+            <section className="coverage card">
+              <span className="eyebrow">SEARCH SCOPE</span>
+              <h2>Source coverage</h2>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Ingredient / source</th>
+                      <th>Status</th>
+                      <th>Scope</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {run.coverage.map((c, i) => (
+                      <tr key={i}>
+                        <td>
+                          <strong>{c.drug}</strong>
+                          <br />
+                          {c.source}
+                        </td>
+                        <td>
+                          <span className={`status ${c.status}`}>
+                            {c.status.replace("_", " ")}
+                          </span>
+                        </td>
+                        <td>{c.detail}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+            <section className="research-note">
+              <span className="eyebrow">MODEL RESEARCH</span>
+              <h2>Molecules and graph structure</h2>
+              <p>
+                CSK-inspired multimodal modeling and Flock are research
+                candidates under evaluation. {run.prediction_status} The
+                original BioKG application retains its separately evaluated
+                R-GCN model.
+              </p>
+            </section>
+          </>
+        )}
+      </main>
+      <footer>
+        <span>Biomedical Research Workbench</span>
+        <span>Public source evidence · Reproducible investigations</span>
+      </footer>
+    </>
+  );
+}
+createRoot(document.getElementById("root")!).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>,
+);
