@@ -1,0 +1,5 @@
+# Update for the first two published articles
+
+> **Project update — December 2026:** I’m extending this project into a biomedical research workbench that connects molecular structures, recorded targets and drug-label evidence. Development also includes CSK-inspired multimodal experiments and an evaluation path for Flock, with model selection based on measured results. These articles describe the original BioKG application; the [development notes](https://github.com/techthumb1/KGNN-Drug-Drug-Interaction-DDI-Prediction/blob/feat/biomedical-research-workbench/docs/workbench-development.md) distinguish the new implemented features from experiments still awaiting evaluation.
+
+Keep the published articles available. Add this note near the beginning, and update the development link to the merged release when available. Correct any individual inaccurate statement where it appears rather than removing the history of the project. The new series should describe completed work and use actual evaluation artifacts; its six articles have not been rewritten as if the planned experiments were finished.
