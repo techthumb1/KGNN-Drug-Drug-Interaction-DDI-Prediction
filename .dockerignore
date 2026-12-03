@@ -69,3 +69,14 @@ backend/logs/
 # backend/drugbank_data/
 # backend/*.csv
 backend/app/*.csv
+
+# Unified Fly image includes the workbench UI and locked dependencies.
+!web/package.json
+!web/package-lock.json
+!web/tsconfig.json
+web/node_modules/
+web/dist/
+web/test-results/
+web/playwright-report/
+.workbench/
+research-runs/

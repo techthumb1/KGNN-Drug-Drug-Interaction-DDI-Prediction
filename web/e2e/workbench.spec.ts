@@ -28,7 +28,8 @@ test("empty state, example selection and validation", async ({ page }) => {
 
 test("responsive layout fits a narrow viewport", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await page.goto("/workbench");
+  await expect(page.getByRole("link", { name: "BioKG predictions" })).toHaveAttribute("href", "/");
   await expect(page.getByLabel("First medication")).toBeVisible();
   expect(
     await page.evaluate(

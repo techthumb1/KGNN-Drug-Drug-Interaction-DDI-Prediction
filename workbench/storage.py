@@ -2,7 +2,7 @@
 
 import hashlib
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from sqlalchemy import Column, LargeBinary, MetaData, String, Table, Text, create_engine, select
@@ -134,3 +134,50 @@ class EvidenceStore:
 
     def close(self):
         self.engine.dispose()
+
+    def ready(self):
+        with self.engine.connect() as con:
+            con.execute(select(investigations.c.id).limit(1))
+
+    def prune(self, retention_days: int):
+        """Expire old investigations, retaining every snapshot used by surviving records."""
+        if retention_days <= 0:
+            return
+        cutoff = (datetime.now(UTC) - timedelta(days=retention_days)).isoformat()
+        protected = set()
+
+        def collect(value):
+            if isinstance(value, dict):
+                if "sha256" in value and "id" in value:
+                    protected.add(value["id"])
+                for child in value.values():
+                    collect(child)
+            elif isinstance(value, list):
+                for child in value:
+                    collect(child)
+
+        with self.engine.begin() as con:
+            expired = []
+            for row in con.execute(select(investigations)).mappings():
+                record = json.loads(row["body"])
+                if record["created_at"] < cutoff:
+                    expired.append(row["id"])
+                else:
+                    collect(record)
+            old_snapshots = [
+                row.id
+                for row in con.execute(
+                    select(snapshots.c.id).where(snapshots.c.retrieved_at < cutoff)
+                )
+                if row.id not in protected
+            ]
+            for start in range(0, len(expired), 400):
+                con.execute(
+                    investigations.delete().where(
+                        investigations.c.id.in_(expired[start : start + 400])
+                    )
+                )
+            for start in range(0, len(old_snapshots), 400):
+                ids = old_snapshots[start : start + 400]
+                con.execute(cache.delete().where(cache.c.snapshot_id.in_(ids)))
+                con.execute(snapshots.delete().where(snapshots.c.id.in_(ids)))

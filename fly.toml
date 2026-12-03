@@ -5,8 +5,10 @@
 
 app = "kgnn-drug-drug-interaction-ddi-prediction-falling-sunset-9369"
 primary_region = "dfw"
+kill_timeout = "30s"
 
 [build]
+  dockerfile = "Dockerfile"
 
 [env]
   FLASK_ENV = "production"
@@ -14,13 +16,22 @@ primary_region = "dfw"
   PORT = "8080"
   OMP_NUM_THREADS = "1"
   MKL_NUM_THREADS = "1"
+  WORKBENCH_DATABASE_URL = "sqlite:////data/workbench/evidence.db"
+  WORKBENCH_MAX_PARALLEL = "2"
+  WORKBENCH_RETENTION_DAYS = "30"
+
+[mounts]
+  source = "workbench_data"
+  destination = "/data"
+  initial_size = "1gb"
+  snapshot_retention = 14
 
 [http_service]
   internal_port = 8080
   force_https = true
   auto_stop_machines = "suspend"
   auto_start_machines = true
-  min_machines_running = 0
+  min_machines_running = 1
   processes = ["app"]
 
   [[http_service.checks]]
@@ -29,6 +40,13 @@ primary_region = "dfw"
     timeout = "10s"
     method = "GET"
     path = "/healthz"
+
+  [[http_service.checks]]
+    grace_period = "120s"
+    interval = "30s"
+    timeout = "10s"
+    method = "GET"
+    path = "/api/v1/health"
 
 [[vm]]
   memory = "2048"                

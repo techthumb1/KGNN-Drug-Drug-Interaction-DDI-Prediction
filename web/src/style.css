@@ -549,3 +549,12 @@ footer {
     padding: 16px;
   }
 }
+
+.demo-notice {
+  max-width: 76ch;
+  color: var(--muted, #536463);
+  font-size: 0.88rem;
+  line-height: 1.6;
+  margin: 0 0 1.5rem;
+}
+header nav { text-align: right; }

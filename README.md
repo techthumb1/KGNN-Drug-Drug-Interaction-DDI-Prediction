@@ -11,7 +11,7 @@ npm --prefix web run build
 uv run --frozen uvicorn workbench.api:app --host 127.0.0.1 --port 8000
 ```
 
-Open `http://127.0.0.1:8000` and use the simvastatin + clarithromycin example for a real-source investigation. The existing Fly.io deployment below still serves the original BioKG application. [Publication update text](docs/publication-update.md) connects the two previously published articles to this development phase.
+Open `http://127.0.0.1:8000` and use the simvastatin + clarithromycin example for a real-source investigation. The unified Fly.io deployment serves the [evidence workbench at `/workbench`](https://kgnn-drug-drug-interaction-ddi-prediction-falling-sunset-9369.fly.dev/workbench) alongside the original BioKG application at `/`. [Publication update text](docs/publication-update.md) connects the two previously published articles to this development phase.
 
 ## Original BioKG application
 
@@ -281,7 +281,11 @@ After training and reviewing complete evaluation, supply `models/rgcn_v2.pt`, or
 
 The repository's automatic deployment targets the [public Fly.io demo](https://kgnn-drug-drug-interaction-ddi-prediction-falling-sunset-9369.fly.dev/). This replaces the former Render demo link. The public app has been checked with drug-name search, recorded DrugBank interactions, model predictions and decoder score explanations enabled.
 
-The Fly workflow provisions a private Flask session key only when missing, deploys the image, then requires a successful public `/healthz` response. It captures runtime logs and health checks when deployment fails. The container prepares the public BioKG training data during its build and discards held-out evaluation tensors from the serving image; production inference does not need those large candidate sets. The image installs the checksum-verified 1,000-step checkpoint and its matching explainer during the build. Optional DrugBank data uses the authorized host configuration.
+The Fly image includes isolated Python 3.11 and 3.12 runtimes behind an Nginx gateway. Existing routes continue to reach Flask; `/workbench`, `/api/v1/`, built UI assets and `/docs` reach FastAPI. Both processes are supervised together, and Fly checks both `/healthz` and `/api/v1/health`. Post-deployment checks require both interfaces, built assets and the exact release revision. The workflow provisions a private Flask session key only when missing and captures runtime diagnostics on failure.
+
+Evidence records persist on one encrypted 1 GB Fly volume with daily snapshots retained for 14 days. This demo uses one machine to avoid divergent SQLite copies; it is not a highly available database deployment. Investigations expire after 30 days, with hourly cleanup retaining source snapshots referenced by surviving investigations. The public service limits concurrent investigations and request rate, and its interface explains identifier-based access and retention. [Deployment details and recovery](docs/workbench-deployment.md).
+
+The container still prepares public BioKG training data and installs the checksum-verified 1,000-step checkpoint and matching explainer during its build. It discards held-out evaluation tensors from the serving image. Authorized DrugBank configuration remains available to the legacy runtime. New research models remain offline and are not enabled by this deployment.
 
 The health response reports graph readiness, predictions, decoder explanations, graph explanations and the optimizer step count of the loaded predictor. The Fly workflow expects the 1,000-step model and its ready PGExplainer. Full feature availability must be checked on the public host before describing it as an enabled model demo. A missing or invalid optional DrugBank export is reported explicitly on the homepage and in pair coverage; it does not prevent graph exploration from starting. Required graph/checkpoint validation remains strict.
 

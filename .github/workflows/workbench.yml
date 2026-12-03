@@ -82,3 +82,19 @@ jobs:
           done
           docker logs workbench
           exit 1
+  production-container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the unified Fly image
+        run: docker build --build-arg APP_REVISION="$GITHUB_SHA" -t biokg-production:ci .
+      - name: Verify both applications behind the production gateway
+        run: |
+          docker run -d --name production -p 8080:8080 \
+            -e FLASK_SECRET_KEY=ci-test-only -e ENABLE_PREDICTIONS=true \
+            -e OMP_NUM_THREADS=1 -e MKL_NUM_THREADS=1 biokg-production:ci
+          python deployment/verify_public.py http://localhost:8080 --revision "$GITHUB_SHA"
+      - name: Capture production container logs
+        if: always()
+        run: docker logs production || true
