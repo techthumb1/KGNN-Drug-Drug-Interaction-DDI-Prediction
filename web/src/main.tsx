@@ -67,15 +67,18 @@ function App() {
   return (
     <>
       <header>
-        <a href="/" className="brand">
+        <a href="/workbench" className="brand">
           <span className="brand-mark">B</span>
           <span>
             BIOMEDICAL<span className="brand-sub">RESEARCH WORKBENCH</span>
           </span>
         </a>
-        <a href="https://github.com/techthumb1/KGNN-Drug-Drug-Interaction-DDI-Prediction">
-          Project & research ↗
-        </a>
+        <nav aria-label="Main navigation">
+          <a href="/">BioKG predictions</a>{" · "}
+          <a href="https://github.com/techthumb1/KGNN-Drug-Drug-Interaction-DDI-Prediction">
+            Project & research ↗
+          </a>
+        </nav>
       </header>
       <main>
         <section className="intro">
@@ -92,6 +95,11 @@ function App() {
             into one view, with each connection linked to its source.
           </p>
         </section>
+        <p className="demo-notice">
+          Public research demo: enter medication names only. Saved investigations
+          are accessible to anyone with their record ID and are retained for 30
+          days on this hosted demo. Download results you want to keep.
+        </p>
         <form onSubmit={investigate} className="search-panel">
           <div>
             <label htmlFor="drug-a">First medication</label>

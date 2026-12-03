@@ -1,6 +1,6 @@
 import asyncio
 import logging
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
@@ -26,28 +26,58 @@ def create_app(settings=None, transport=None):
         app.state.store = store
         app.state.service = InvestigationService(client, store, settings)
         app.state.active = 0
-        yield
-        await client.close()
-        store.close()
+        app.state.cleaning = False
+
+        async def maintenance():
+            while True:
+                try:
+                    if app.state.active == 0:
+                        app.state.cleaning = True
+                        await asyncio.to_thread(store.prune, settings.retention_days)
+                except Exception:
+                    logger.exception("Evidence retention cleanup failed")
+                finally:
+                    app.state.cleaning = False
+                await asyncio.sleep(3600)
+
+        cleanup = asyncio.create_task(maintenance()) if settings.retention_days else None
+        try:
+            yield
+        finally:
+            if cleanup:
+                cleanup.cancel()
+                with suppress(asyncio.CancelledError):
+                    await cleanup
+            await client.close()
+            store.close()
 
     app = FastAPI(title="Biomedical Research Workbench", version="0.1.0", lifespan=lifespan)
 
     @app.get("/api/v1/health")
     async def health():
+        try:
+            await asyncio.to_thread(app.state.store.ready)
+        except Exception as error:
+            raise HTTPException(503, "Evidence storage is unavailable") from error
         return {
             "status": "ok",
             "version": "0.1.0",
             "prediction": "not_validated",
             "evidence": "live_sources_with_snapshot_cache",
+            "revision": settings.revision,
+            "retention_days": settings.retention_days,
         }
 
     @app.post("/api/v1/investigations", response_model=Investigation)
     async def investigate(pair: PairRequest):
-        if app.state.active >= settings.max_parallel:
+        if app.state.cleaning or app.state.active >= settings.max_parallel:
             raise HTTPException(429, "Investigation capacity is busy. Retry shortly.")
         app.state.active += 1
         try:
-            return await app.state.service.investigate(pair.drug_a, pair.drug_b)
+            async with asyncio.timeout(180):
+                return await app.state.service.investigate(pair.drug_a, pair.drug_b)
+        except TimeoutError as error:
+            raise HTTPException(504, "Sources took too long to respond. Retry shortly.") from error
         except ResolutionError as error:
             raise HTTPException(
                 422, {"message": str(error), "candidates": error.candidates}
@@ -79,7 +109,7 @@ def create_app(settings=None, transport=None):
                 },
                 {"id": "flock", "role": "structural challenger", "status": "research_only"},
             ],
-            "legacy": "The separately deployed BioKG app retains its evaluated R-GCN predictor.",
+            "legacy": "The BioKG application retains its evaluated R-GCN predictor.",
         }
 
     @app.get("/api/v1/sources/{identifier}")
@@ -124,6 +154,7 @@ def create_app(settings=None, transport=None):
         app.mount("/assets", StaticFiles(directory=settings.frontend_dir / "assets"), name="assets")
 
         @app.get("/")
+        @app.get("/workbench")
         async def index():
             return FileResponse(settings.frontend_dir / "index.html")
 

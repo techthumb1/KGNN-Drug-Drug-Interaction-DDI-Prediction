@@ -29,7 +29,7 @@ Open `http://127.0.0.1:8000`. Select the **simvastatin + clarithromycin** exampl
 
 For frontend development, run `npm --prefix web run dev` alongside the API. Vite proxies `/api` to port 8000. Building the frontend makes it available directly from FastAPI, keeping production requests on the same origin.
 
-The previous application still starts with `python run.py` in its existing dependency environment. Keep the two Python environments separate: the legacy application pins NumPy 1.26.4, while the workbench research extra uses NumPy 2.5.5. The existing Fly.io deployment configuration is unchanged.
+The previous application still starts with `python run.py` in its existing dependency environment. Keep the two Python environments separate: the legacy application pins NumPy 1.26.4, while the workbench research extra uses NumPy 2.5.5. The unified Fly image preserves separate interpreters and serves the workbench at `/workbench`; see [deployment and recovery](workbench-deployment.md).
 
 ### PostgreSQL and containers
 
@@ -70,7 +70,7 @@ Source failure is explicit. It does not become a negative interaction finding, g
 | `GET /api/v1/models` | Distinguish research candidates from serving availability |
 | `GET /docs` | Generated API documentation |
 
-No patient data is required. Drug names are sent to the named public services. The initial local service has no authentication or account isolation; saved investigations and snapshots are accessible to users who know their identifiers. A public deployment needs a hosting decision, traffic controls, retention policy and database backup setup. No new public deployment was performed in this increment.
+No patient data is required. Drug names are sent to the named public services. This research demo has no accounts; saved investigations and snapshots are accessible to users who know their identifiers. Enter medication names only. The hosted deployment adds request and concurrency limits, persistent storage, 30-day investigation retention and daily volume snapshots. Local retention remains disabled unless `WORKBENCH_RETENTION_DAYS` is set.
 
 ### ToolUniverse
 
@@ -153,4 +153,4 @@ Playwright requires its Chromium installation (`cd web && npx playwright install
 
 Unit fixtures are deliberately invented and are never used as demo records or published biomedical performance results. Real-source retrieval has been checked using simvastatin and clarithromycin. The official Flock checkpoint passed a CPU forward and repeatability check, and all four multimodal training modes completed small contract tests. These checks establish implementation compatibility, not predictive usefulness.
 
-Next, freeze the licensed, source-reviewed biomedical training snapshot; run the declared splits and modality comparisons; measure runtime and uncertainty; and evaluate model-specific explanations before enabling a predictor. A reviewed benchmark and hosted workbench release must precede articles describing those features as completed. The original two published articles can remain, with an update linking to this development direction.
+Next, freeze the licensed, source-reviewed biomedical training snapshot; run the declared splits and modality comparisons; measure runtime and uncertainty; and evaluate model-specific explanations before enabling a predictor. A reviewed benchmark must precede articles describing new predictive results as completed. The original two published articles can remain, with an update linking to the workbench.
