@@ -29,7 +29,7 @@ test("empty state, example selection and validation", async ({ page }) => {
 test("responsive layout fits a narrow viewport", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/workbench");
-  await expect(page.getByRole("link", { name: "BioKG predictions" })).toHaveAttribute("href", "/");
+  await expect(page.getByRole("link", { name: "BioKG graph explorer" })).toHaveAttribute("href", "/#index-mode");
   await expect(page.getByLabel("First medication")).toBeVisible();
   expect(
     await page.evaluate(
@@ -108,3 +108,11 @@ test("live pair retrieves linked evidence and exports its snapshot", async ({
   });
   expect(errors).toEqual([]);
 });
+
+ test("medication suggestions use the catalog", async ({page}) => {
+ await page.route("**/drugs/search?*", route => route.fulfill({json:{drugs:[{name:"simvastatin"}]}}));
+ await page.goto("/workbench");
+ await page.getByLabel("First medication").fill("simva");
+ await expect(page.locator("#drug-a-names option")).toHaveAttribute("value","simvastatin");
+ });
+
