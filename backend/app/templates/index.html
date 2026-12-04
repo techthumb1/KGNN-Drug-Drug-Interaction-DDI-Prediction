@@ -172,6 +172,7 @@
     .pair-source { font-weight: 600; color: #006b78; }
     .source-note { border-left: 3px solid #d39a28; padding: 10px 14px; background: #fff8e9; }
   </style>
+<link rel="stylesheet" href="/static/workbench-theme.css">
 </head>
 
 <body data-model-ready="{{ 'true' if not prediction_error else 'false' }}">
@@ -530,3 +531,5 @@
 </body>
 
 </html>
+
+<script>if(location.hash === "#index-mode") document.getElementById("index-mode").open = true;</script>

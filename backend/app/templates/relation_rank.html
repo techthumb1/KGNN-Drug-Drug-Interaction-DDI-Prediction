@@ -21,10 +21,11 @@
     .muted { color: #526675; }
     :focus-visible { outline: 3px solid #d39a28; outline-offset: 3px; }
   </style>
+<link rel="stylesheet" href="/static/workbench-theme.css">
 </head>
 <body>
   <main>
-    <nav aria-label="Main navigation">
+    <nav aria-label="Main navigation"><a href="/workbench">Evidence workbench</a>
       <a href="{{ url_for('index') }}">Medication list</a>
       {% if result %}
       <a href="/graph?drug1_id={{ result.drug1_id }}&amp;drug2_id={{ result.drug2_id }}">Recorded relationships</a>

@@ -1,0 +1,8 @@
+
+/* Shared workbench palette across the original application. */
+body{background:#f7f8f4;color:#203b40;font-family:"DM Sans",system-ui,sans-serif}
+a{color:#176f6c}.card,.panel,section.card{background:#fff;border-color:#dbe3dc;border-radius:12px}
+button,.btn{border-radius:8px}button:not(.secondary),.btn-primary{background:#176f6c;color:#fff;border-color:#176f6c}
+input,select,textarea{background:#fafcf9;color:#203b40;border-color:#ccd9d4}
+nav a{color:#176f6c}h1,h2,h3{color:#203b40}.muted{color:#607674}
+:focus-visible{outline:3px solid #c6954f;outline-offset:3px}

@@ -6,9 +6,10 @@
   <style>
     *{box-sizing:border-box}body{margin:0;background:#f5f7fa;color:#183044;font:16px/1.6 system-ui,sans-serif}main{max-width:1120px;margin:32px auto;padding:0 20px 40px}nav{display:flex;gap:20px;flex-wrap:wrap;margin-bottom:28px}a{color:#006b78}.card{background:white;border:1px solid #d5dfe6;border-radius:12px;padding:24px;margin:20px 0}label{display:block;font-weight:600}input,select,button{font:inherit;padding:10px;border:1px solid #9aadb9;border-radius:6px;max-width:100%}select{width:100%}button{background:#006b78;color:white;cursor:pointer}.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.muted{color:#526675}h1,h2,p{margin-top:0}.score{font-size:2rem;font-weight:700}.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:12px;border-bottom:1px solid #d5dfe6}th{font-size:.9rem}.bar{height:8px;background:#007789;border-radius:4px;min-width:2px}.bar.negative{background:#994f2c}.error{color:#932626}.metrics{display:flex;gap:32px;flex-wrap:wrap}.metrics p{margin-bottom:8px}details{margin-top:18px}summary{cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere}@media(max-width:600px){.grid{grid-template-columns:1fr}.card{padding:16px}}
   </style>
+<link rel="stylesheet" href="/static/workbench-theme.css">
 </head>
 <body><main>
-<nav><a href="/">Medication list</a><a href="/batch">Batch prediction</a><a id="graph-link" href="/">Recorded relationships</a></nav>
+<nav><a href="/workbench">Evidence workbench</a> <a href="/">Medication list</a><a href="/batch">Batch prediction</a><a id="graph-link" href="/">Recorded relationships</a></nav>
 <p class="muted">MODEL TRANSPARENCY</p><h1>What makes up this model score?</h1>
 <p>The trained model compares two learned drug representations for a selected relation. This view shows the exact numerical contributions to its score, and the effect of removing one learned dimension while holding the others fixed.</p>
 <section class="card"><form id="explain-form">

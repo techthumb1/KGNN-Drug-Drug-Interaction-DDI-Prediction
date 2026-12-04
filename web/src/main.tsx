@@ -1,10 +1,38 @@
-import React, { lazy, Suspense, useCallback, useState } from "react";
+import React, { lazy, Suspense, useCallback, useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 const EvidenceGraph = lazy(() =>
   import("./Graph").then((module) => ({ default: module.EvidenceGraph })),
 );
 import type { Investigation } from "./types";
 import "./style.css";
+
+function MedicationInput({id, value, onChange}: {id:string; value:string; onChange:(value:string)=>void}) {
+  const [names, setNames] = useState<string[]>([]);
+  const [status, setStatus] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    setNames([]); setStatus("");
+    if (value.trim().length < 2) return;
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch(`/drugs/search?q=${encodeURIComponent(value.trim())}`, {signal:controller.signal});
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (controller.signal.aborted) return;
+        const matches = [...new Set<string>((data.drugs || []).map((d:{name:string})=>d.name))].slice(0,12);
+        setNames(matches); setStatus(matches.length ? "" : "No matching names. You can still enter an ingredient.");
+      } catch {
+        if (!controller.signal.aborted) setStatus("Suggestions unavailable. Enter an ingredient name to continue.");
+      }
+    }, 250);
+    return () => {window.clearTimeout(timer); controller.abort();};
+  }, [value]);
+  return <><input id={id} required minLength={2} maxLength={120} value={value}
+    onChange={e=>onChange(e.target.value)} placeholder="Enter a drug or ingredient"
+    autoComplete="off" list={`${id}-names`} aria-describedby={`${id}-status`} />
+    <datalist id={`${id}-names`}>{names.map(name=><option key={name} value={name}/>)}</datalist>
+    <small id={`${id}-status`} role="status">{status}</small></>;
+}
 
 function App() {
   const [a, setA] = useState(""),
@@ -74,7 +102,7 @@ function App() {
           </span>
         </a>
         <nav aria-label="Main navigation">
-          <a href="/">BioKG predictions</a>{" · "}
+          <a href="/#index-mode">BioKG graph explorer</a>{" · "}<a href="/">Medication list</a>{" · "}
           <a href="https://github.com/techthumb1/KGNN-Drug-Drug-Interaction-DDI-Prediction">
             Project & research ↗
           </a>
@@ -82,9 +110,6 @@ function App() {
       </header>
       <main>
         <section className="intro">
-          <div className="eyebrow">
-            MOLECULES · RELATIONSHIPS · SOURCE EVIDENCE
-          </div>
           <h1>
             Follow the evidence
             <br />
@@ -103,32 +128,14 @@ function App() {
         <form onSubmit={investigate} className="search-panel">
           <div>
             <label htmlFor="drug-a">First medication</label>
-            <input
-              id="drug-a"
-              required
-              minLength={2}
-              maxLength={120}
-              value={a}
-              onChange={(e) => setA(e.target.value)}
-              placeholder="Enter a drug or ingredient"
-              autoComplete="off"
-            />
+            <MedicationInput id="drug-a" value={a} onChange={setA} />
           </div>
           <span className="pair-sign" aria-hidden="true">
             +
           </span>
           <div>
             <label htmlFor="drug-b">Second medication</label>
-            <input
-              id="drug-b"
-              required
-              minLength={2}
-              maxLength={120}
-              value={b}
-              onChange={(e) => setB(e.target.value)}
-              placeholder="Enter a drug or ingredient"
-              autoComplete="off"
-            />
+            <MedicationInput id="drug-b" value={b} onChange={setB} />
           </div>
           <button disabled={busy} type="submit">
             {busy ? "Retrieving evidence…" : "Investigate pair →"}
@@ -161,34 +168,7 @@ function App() {
             {error}
           </div>
         )}
-        {!run && !busy && (
-          <section className="empty">
-            <div>
-              <span className="step">01 / IDENTIFY</span>
-              <h2>Start with the ingredient</h2>
-              <p>
-                RxNorm normalizes names before PubChem supplies the
-                corresponding chemical structure.
-              </p>
-            </div>
-            <div>
-              <span className="step">02 / CONNECT</span>
-              <h2>Inspect recorded links</h2>
-              <p>
-                Explore Open Targets mechanisms and passages from selected
-                DailyMed labels.
-              </p>
-            </div>
-            <div>
-              <span className="step">03 / TRACE</span>
-              <h2>Read the original wording</h2>
-              <p>
-                Every retrieved passage carries its source, retrieval date,
-                label version and content hash.
-              </p>
-            </div>
-          </section>
-        )}
+        {!run && !busy && <p className="source-intro">Search by medication name to inspect source passages and recorded targets. After a lookup, select a connection in the evidence graph to read its supporting record.</p>}
         {run && (
           <>
             <section className="run-heading">
