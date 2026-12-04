@@ -168,7 +168,21 @@ function App() {
             {error}
           </div>
         )}
-        {!run && !busy && <p className="source-intro">Search by medication name to inspect source passages and recorded targets. After a lookup, select a connection in the evidence graph to read its supporting record.</p>}
+        {!run && !busy && (
+          <section className="search-context">
+            <h2>Inside an investigation</h2>
+            <p>
+              The simvastatin + clarithromycin example opens a graph of retrieved
+              label passages and recorded targets alongside the drugs’ molecular
+              structures. Selecting a connection takes you to its supporting
+              record, where you can inspect the source and retrieval details.
+            </p>
+            <p>
+              You can download the investigation as JSON to keep the records
+              behind the view.
+            </p>
+          </section>
+        )}
         {run && (
           <>
             <section className="run-heading">
