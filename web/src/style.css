@@ -558,3 +558,7 @@ footer {
   margin: 0 0 1.5rem;
 }
 header nav { text-align: right; }
+
+.search-context { margin: 64px 0 90px; max-width: 760px; }
+.search-context h2 { font-size: 18px; }
+.search-context p { font-size: 13px; color: #637572; line-height: 1.8; }
