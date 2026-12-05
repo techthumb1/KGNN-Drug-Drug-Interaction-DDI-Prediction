@@ -35,4 +35,4 @@ Open http://127.0.0.1:8000 and try simvastatin + clarithromycin. Medication sugg
 
 ## Documentation
 
-[Deployment and recovery](docs/workbench-deployment.md) · [Publication context](docs/publication-update.md)
+[Deployment and recovery](docs/workbench-deployment.md)

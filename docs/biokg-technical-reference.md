@@ -11,7 +11,7 @@ npm --prefix web run build
 uv run --frozen uvicorn workbench.api:app --host 127.0.0.1 --port 8000
 ```
 
-Open `http://127.0.0.1:8000` and use the simvastatin + clarithromycin example for a real-source investigation. The unified Fly.io deployment serves the [evidence workbench at `/workbench`](https://kgnn-drug-drug-interaction-ddi-prediction-falling-sunset-9369.fly.dev/workbench) alongside the original BioKG application at `/`. [Publication update text](publication-update.md) connects the two previously published articles to this development phase.
+Open `http://127.0.0.1:8000` and use the simvastatin + clarithromycin example for a real-source investigation. The unified Fly.io deployment serves the [evidence workbench at `/workbench`](https://kgnn-drug-drug-interaction-ddi-prediction-falling-sunset-9369.fly.dev/workbench) alongside the original BioKG application at `/`.
 
 ## Original BioKG application
 
@@ -347,7 +347,7 @@ The two existing notebooks now use the same typed indexing, graph contract, mode
 
 Install `requirements-notebooks.txt` alongside `requirements.txt` in your Python 3.11 kernel. Set `BIOKG_NOTEBOOK_RUN_DATA=1` before starting the kernel to load official data; set `BIOKG_NOTEBOOK_AUDIT_SPLITS=1` for the full split audit. In notebook 02, set `RUN_TRAINING=True` to train. After reviewing complete validation, set `RUN_TEST_EVALUATION=True` and record your selection decision to finalize the selected weights. Scoring has its own explicit flag and requires the evaluated artifact. Defaults skip expensive operations so opening a notebook does not start training.
 
-## Images and article series
+## Images
 
 The cover is conceptual artwork. Earlier screenshots in `public/` show the historical interface and may contain obsolete probability or explanation labels. Do not use them to describe the current application.
 
@@ -357,7 +357,6 @@ After deployment, capture new screenshots of:
 - The recorded relationship view using actual BioKG data.
 - The batch page, showing either its unavailable notice or actual results.
 
-The six-part tutorial follows the training graph, model comparisons, decoder and graph explanations, application deployment, and a follow-up study design for genomic and temporal data. Start with [Article 1](articles/01-introduction-to-knowledge-graphs.md), then use the notebooks above to reproduce the data and model workflows.
 
 ## Sources
 
