@@ -85,6 +85,13 @@ TEMPLATES = [
                 rf"(?: in combination with| combined with) (?P<precipitant>{SLOT})\.?$",
     ),
     dict(
+        name="excretion_rate",
+        pattern=rf"^(?P<precipitant>{SLOT}) may (?P<direction>increase|decrease) the excretion rate of"
+                rf" (?P<affected>{SLOT}) which could result in a (?:lower|higher) serum level"
+                rf"(?: and potentially a reduction in efficacy)?\.?$",
+        mechanism="excretion",
+    ),
+    dict(
         name="activities",
         pattern=rf"^(?P<precipitant>{SLOT}) may (?P<direction>increase|decrease) the"
                 rf" (?P<effect>.+?) activities of (?P<affected>{SLOT})\.?$",
@@ -170,6 +177,7 @@ def command_label(args):
     by_name, _ = read_links(args.links)
 
     directed, unmatched, stats = defaultdict(set), [], Counter()
+    patterns = Counter()
     for entry in records:
         owner = (entry.get("drugbank_id") or "").strip().upper()
         owner_name = (entry.get("name") or "").strip()
@@ -187,7 +195,9 @@ def command_label(args):
             result = classify(description, owner_name, partner_name, args.granular)
             if result is None:
                 stats["unmatched"] += 1
-                unmatched.append((owner, partner, description))
+                patterns[normalize(description, owner_name, partner_name)] += 1
+                if len(unmatched) < args.report_limit:
+                    unmatched.append((owner, partner, description))
                 continue
             precipitant, affected, label, symmetric = result
             if symmetric:
@@ -226,6 +236,17 @@ def command_label(args):
             writer.writerow(["head", "tail", "description"])
             writer.writerows(unmatched)
 
+    # Distinct sentence shapes, drug names already replaced by slot markers. A few
+    # hundred thousand unmatched sentences usually collapse to a handful of these,
+    # and each one is either a template to add or a sentence that carries no event.
+    summary = Path(args.report).with_name("unmatched_patterns.csv") if args.report else None
+    if summary:
+        with open(summary, "w", newline="", encoding="utf-8") as handle:
+            writer = csv.writer(handle)
+            writer.writerow(["count", "pattern"])
+            for pattern, n in patterns.most_common():
+                writer.writerow([n, pattern.replace(OWNER, "{A}").replace(PARTNER, "{B}")])
+
     print(f"Interactions read:      {stats['interactions']:,}")
     print(f"Partners unresolved:    {stats['unresolved_partner']:,}")
     print(f"Sentences labeled:      {stats['labeled']:,}")
@@ -235,7 +256,11 @@ def command_label(args):
     print(f"Directed pairs written: {len(pairs):,} across {len(kept)} labels -> {args.out}")
     if stats["unmatched"]:
         share = stats["unmatched"] / max(stats["interactions"], 1)
-        print(f"\nReview {args.report} before using this dataset; {share:.1%} fell through.")
+        print(f"\n{share:.1%} of sentences fell through, in {len(patterns):,} distinct shapes.")
+        print(f"Distinct shapes written to {summary}; the 15 most common:\n")
+        for pattern, n in patterns.most_common(15):
+            shape = pattern.replace(OWNER, "{A}").replace(PARTNER, "{B}")
+            print(f"  {n:>8,}  {shape[:150]}")
 
 
 # --------------------------------------------------------------------------- splitting
@@ -479,6 +504,8 @@ def main():
     p.add_argument("--links", default="backend/drugbank_data/drugbank_all_drug_links.csv")
     p.add_argument("--out", default="data/labeled_pairs.csv")
     p.add_argument("--report", default="data/unmatched.csv")
+    p.add_argument("--report-limit", type=int, default=5000,
+                   help="rows kept in the full report; the pattern summary is always complete")
     p.add_argument("--min-pairs", type=int, default=50)
     p.add_argument("--granular", action="store_true", help="keep the effect word in the label")
     p.set_defaults(func=command_label)
