@@ -207,3 +207,14 @@ web/test-results/
 web/playwright-report/
 research-runs/
 *.tsbuildinfo
+
+# DrugBank-derived research dataset (CC BY-NC 4.0; do not redistribute here)
+data/labeled_pairs.csv
+data/events.csv
+data/drugs.csv
+data/context.csv
+data/metadata.json
+data/excluded_relations.json
+data/smiles_cache.json
+data/unmatched.csv
+data/audited_dataset.json
