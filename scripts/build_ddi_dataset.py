@@ -66,16 +66,17 @@ DIRECTIONS = {"increase": "increase", "increased": "increase",
 TEMPLATES = [
     dict(
         name="active_metabolite",
-        pattern=rf"^the serum concentration of the active metabolites of (?P<affected>{SLOT})"
-                rf" can be (?P<direction>increased|decreased|reduced) when(?: {SLOT})?"
-                rf"(?: is)?(?: used)?(?: in combination with| combined with) (?P<precipitant>{SLOT})\.?$",
+        pattern=rf"^the serum concentration of (?:the active metabolites|.{{1,70}}?, an active metabolite)"
+                rf" of (?P<affected>{SLOT}) can be (?P<direction>increased|decreased|reduced)"
+                rf" when(?: {SLOT})?(?: is)?(?: used)?(?: in combination with| combined with)"
+                rf" (?P<precipitant>{SLOT})(?: resulting in .+)?\.?$",
         mechanism="active_metabolite_concentration",
     ),
     dict(
         name="absorption_phrase",
         pattern=rf"^(?P<precipitant>{SLOT}) can cause an? (?P<direction>decrease|increase)"
-                rf" in the absorption of (?P<affected>{SLOT}) resulting in a reduced serum"
-                rf" concentration and potentially a decrease in efficacy\.?$",
+                rf" in the absorption of (?P<affected>{SLOT}) resulting in an? \w+ serum"
+                rf" concentration and potentially a(?:n)? [\w ]+\.?$",
         mechanism="absorption",
     ),
     dict(
@@ -99,6 +100,19 @@ TEMPLATES = [
         collapses="effect",
     ),
     dict(
+        name="hypersensitivity",
+        pattern=rf"^the risk of a hypersensitivity reaction to (?P<affected>{SLOT}) is"
+                rf" (?P<direction>increased|decreased) when(?: it is)?"
+                rf"(?: in combination with| combined with) (?P<precipitant>{SLOT})\.?$",
+        mechanism="hypersensitivity_risk",
+    ),
+    dict(
+        name="diagnostic_agent",
+        pattern=rf"^(?P<precipitant>{SLOT}) may (?P<direction>increase|decrease) effectiveness of"
+                rf" (?P<affected>{SLOT}) as a diagnostic agent\.?$",
+        mechanism="diagnostic_effectiveness",
+    ),
+    dict(
         name="risk_or_severity",
         pattern=rf"^the risk or severity of (?P<effect>.+?) can be"
                 rf" (?P<direction>increased|decreased) when (?P<left>{SLOT}) is"
@@ -109,8 +123,12 @@ TEMPLATES = [
     ),
 ]
 
+LOOSE = rf"(?:{SLOT}|[^,.;]{{1,45}}?)"
+
 for template in TEMPLATES:
     template["regex"] = re.compile(template["pattern"], re.IGNORECASE)
+    # The same template with either slot allowed to be a literal drug name.
+    template["loose"] = re.compile(template["pattern"].replace(SLOT, LOOSE), re.IGNORECASE)
 
 
 def normalize(description, owner_name, partner_name):
@@ -128,10 +146,15 @@ def normalize(description, owner_name, partner_name):
 def classify(description, owner_name, partner_name, granular=False):
     """Return (precipitant_slot, affected_slot, label, symmetric) or None."""
     text = normalize(description, owner_name, partner_name)
-    if OWNER not in text or PARTNER not in text:
-        return None  # a name did not appear verbatim; leave it for review
+    # DrugBank sometimes writes a synonym of the partner ("Rifampicin" where the
+    # record says "Rifampin"), so the partner marker is missing. The record still
+    # names the partner, and a template anchored end to end pins which slot it is,
+    # so the loose pass accepts a literal name in the slot the marker should fill.
+    loose = PARTNER not in text
+    if OWNER not in text:
+        return None  # without the owner there is nothing to anchor direction on
     for template in TEMPLATES:
-        match = template["regex"].match(text)
+        match = (template["loose"] if loose else template["regex"]).match(text)
         if not match:
             continue
         groups = match.groupdict()
@@ -156,6 +179,55 @@ def classify(description, owner_name, partner_name, granular=False):
     return None
 
 
+def iter_records(path, chunk=1 << 22):
+    """Yield records from a JSON array too large to hold in memory at once."""
+    decoder = json.JSONDecoder()
+    with open(path, encoding="utf-8") as handle:
+        buffer, started = "", False
+        while True:
+            block = handle.read(chunk)
+            if not block and not buffer.strip():
+                return
+            buffer += block
+            if not started:
+                opening = buffer.find("[")
+                if opening < 0:
+                    continue
+                buffer, started = buffer[opening + 1:], True
+            while True:
+                stripped = buffer.lstrip()
+                offset = len(buffer) - len(stripped)
+                if not stripped or stripped[0] == "]":
+                    buffer = stripped
+                    break
+                if stripped[0] == ",":
+                    buffer = stripped[1:]
+                    continue
+                try:
+                    record, end = decoder.raw_decode(stripped)
+                except ValueError:
+                    break  # record straddles the chunk boundary; read more
+                buffer = buffer[offset + end:]
+                yield record
+            if not block:
+                return
+
+
+def index_from_records(path):
+    """Name to DrugBank ID, and DrugBank ID to PubChem CID, from the export."""
+    by_name, cid = {}, {}
+    for entry in iter_records(path):
+        identifier = (entry.get("drugbank_id") or "").strip().upper()
+        name = (entry.get("name") or "").strip()
+        if not identifier or not name:
+            continue
+        by_name.setdefault(name.casefold(), identifier)
+        raw = entry.get("pubchem")
+        if raw not in (None, ""):
+            cid[identifier] = str(raw).strip()
+    return by_name, cid
+
+
 def read_links(path):
     """DrugBank ID, name and PubChem CID from drugbank_all_drug_links.csv."""
     by_name, cid = {}, {}
@@ -173,8 +245,13 @@ def read_links(path):
 
 
 def command_label(args):
-    records = json.loads(Path(args.slim).read_text())
-    by_name, _ = read_links(args.links)
+    if args.links and Path(args.links).is_file():
+        by_name, _ = read_links(args.links)
+    else:
+        print("No links CSV; building the name index from the export itself.")
+        by_name, _ = index_from_records(args.slim)
+    print(f"Name index: {len(by_name):,} drugs")
+    records = iter_records(args.slim)
 
     directed, unmatched, stats = defaultdict(set), [], Counter()
     patterns = Counter()
@@ -203,8 +280,13 @@ def command_label(args):
             if symmetric:
                 head, tail = sorted((owner, partner))
             else:
-                slots = {OWNER: owner, PARTNER: partner}
-                head, tail = slots[precipitant], slots[affected]
+                # A slot holding the owner marker is the owner; anything else is
+                # the partner, whose identity comes from the record, not the text.
+                head = owner if precipitant.strip() == OWNER else partner
+                tail = owner if affected.strip() == OWNER else partner
+                if head == tail:
+                    stats["ambiguous_slots"] += 1
+                    continue
             directed[(head, tail)].add(label)
             stats["labeled"] += 1
 
@@ -251,6 +333,7 @@ def command_label(args):
     print(f"Partners unresolved:    {stats['unresolved_partner']:,}")
     print(f"Sentences labeled:      {stats['labeled']:,}")
     print(f"Sentences unmatched:    {stats['unmatched']:,}  -> {args.report or 'not written'}")
+    print(f"Ambiguous slots:        {stats['ambiguous_slots']:,} (dropped)")
     print(f"Conflicting pairs:      {stats['conflicting_pairs']:,} (dropped)")
     print(f"Labels below --min-pairs {args.min_pairs}: {stats['dropped_rare_labels']} (dropped)")
     print(f"Directed pairs written: {len(pairs):,} across {len(kept)} labels -> {args.out}")
@@ -320,6 +403,22 @@ def split_unseen(rows, rng, ratios, expected):
 
 def command_split(args):
     rows = read_pairs(args.pairs)
+    if args.require_molecules:
+        # The molecular modes need a structure for both endpoints. Biologics carry
+        # no SMILES, so their pairs cannot enter this dataset at all.
+        with open(args.require_molecules, newline="", encoding="utf-8") as handle:
+            have = {row["drug_id"] for row in csv.DictReader(handle)}
+        before = len(rows)
+        rows = [r for r in rows if r[0] in have and r[1] in have]
+        print(f"Kept {len(rows):,} of {before:,} pairs with a structure for both drugs")
+    if args.require_context:
+        with open(args.require_context, newline="", encoding="utf-8") as handle:
+            have = {row["drug_id"] for row in csv.DictReader(handle)}
+        before = len(rows)
+        rows = [r for r in rows if r[0] in have and r[1] in have]
+        print(f"Kept {len(rows):,} of {before:,} pairs with graph context for both drugs")
+    if not rows:
+        sys.exit("No pairs survived filtering.")
     ratios = (1 - args.validation - args.test, args.validation, args.test)
     rng = random.Random(args.seed)
 
@@ -363,7 +462,10 @@ def command_molecules(args):
 
     with open(args.events, newline="", encoding="utf-8") as handle:
         wanted = {d for row in csv.DictReader(handle) for d in (row["head"], row["tail"])}
-    _, to_cid = read_links(args.links)
+    if args.links and Path(args.links).is_file():
+        _, to_cid = read_links(args.links)
+    else:
+        _, to_cid = index_from_records(args.slim)
 
     cache_path = Path(args.cache)
     cache = json.loads(cache_path.read_text()) if cache_path.is_file() else {}
@@ -411,58 +513,77 @@ def command_molecules(args):
 # --------------------------------------------------------------------------- context
 
 def command_context(args):
-    """Non-drug BioKG neighbors for each drug, which is the only context the
-    multimodal model may see. Drug-drug edges are excluded by the contract."""
-    sys.path.insert(0, str(Path(args.repo).resolve()))
-    from src.data.load_biokg import load_biokg_as_hetero, load_dataset  # noqa: PLC0415
+    """Non-drug BioKG neighbours for each drug, which is the only context the
+    multimodal model may see. BioKG names its drug entities by PubChem CID, so
+    the join runs DrugBank ID -> CID -> BioKG index."""
+    import pandas as pd  # noqa: PLC0415
+    import torch  # noqa: PLC0415
+    from torch_geometric.data.data import DataEdgeAttr, DataTensorAttr  # noqa: PLC0415
+    from torch_geometric.data.storage import GlobalStorage  # noqa: PLC0415
+
+    # PyTorch 2.6 defaults torch.load to weights_only; PyG's own cache needs these.
+    torch.serialization.add_safe_globals([DataEdgeAttr, DataTensorAttr, GlobalStorage])
+    from ogb.linkproppred import PygLinkPropPredDataset  # noqa: PLC0415
 
     with open(args.events, newline="", encoding="utf-8") as handle:
         wanted = {d for row in csv.DictReader(handle) for d in (row["head"], row["tail"])}
 
-    dataset = load_dataset()
-    graph = load_biokg_as_hetero(dataset)
-    if args.mapping:
-        mapping = Path(args.mapping)
-    else:
-        candidates = sorted(Path(dataset.root).glob("**/mapping/*drug*entidx2name*"))
-        if not candidates:
-            sys.exit(f"No drug index mapping under {dataset.root}; pass --mapping with its path.")
-        mapping = candidates[0]
-    import pandas as pd  # noqa: PLC0415
+    _, to_cid = index_from_records(args.slim)
+    dataset = PygLinkPropPredDataset(name="ogbl-biokg", root=args.root)
+    graph = dataset[0]
 
+    mapping = Path(args.mapping) if args.mapping else next(
+        iter(sorted(Path(dataset.root).glob("**/mapping/*drug*entidx2name*"))), None
+    )
+    if mapping is None or not mapping.is_file():
+        sys.exit(f"No drug index mapping under {dataset.root}; pass --mapping.")
     frame = pd.read_csv(mapping)
-    # OGB names these columns "ent idx" and "ent name"; fall back to position.
     idx_col = "ent idx" if "ent idx" in frame.columns else frame.columns[0]
     name_col = "ent name" if "ent name" in frame.columns else frame.columns[1]
-    index_to_drug = {int(r[idx_col]): str(r[name_col]).strip().upper() for _, r in frame.iterrows()}
-    print(f"Drug index mapping: {mapping} ({len(index_to_drug):,} drugs)")
 
-    rows, excluded = 0, []
+    # "CID000000001" -> "1", matching the CID the DrugBank export carries.
+    cid_to_index = {}
+    for _, row in frame.iterrows():
+        name = str(row[name_col]).strip()
+        digits = name[3:] if name.upper().startswith("CID") else name
+        if digits.isdigit():
+            cid_to_index[str(int(digits))] = int(row[idx_col])
+
+    index_to_drug = {}
+    for drug in wanted:
+        index = cid_to_index.get(to_cid.get(drug, ""))
+        if index is not None:
+            index_to_drug.setdefault(index, drug)
+    print(f"{len(wanted):,} drugs in events; {len(index_to_drug):,} map into BioKG via PubChem CID")
+
+    rows, excluded, covered = 0, [], set()
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     with open(args.out, "w", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)
         writer.writerow(["drug_id", "relation", "neighbor", "neighbor_type", "source"])
-        for source_type, relation, target_type in graph.edge_types:
+        for (source_type, relation, target_type), edges in graph.edge_index_dict.items():
             if source_type == "drug" and target_type == "drug":
                 excluded.append(relation)  # drug-drug context would leak the target
                 continue
-            edges = graph[source_type, relation, target_type].edge_index
-            for left, right in zip(edges[0].tolist(), edges[1].tolist(), strict=True):
-                if source_type == "drug":
-                    drug, neighbor, neighbor_type = index_to_drug.get(left), right, target_type
-                elif target_type == "drug":
-                    drug, neighbor, neighbor_type = index_to_drug.get(right), left, source_type
-                else:
+            if "drug" not in (source_type, target_type):
+                continue
+            left, right = edges[0].tolist(), edges[1].tolist()
+            drug_first = source_type == "drug"
+            neighbor_type = target_type if drug_first else source_type
+            for a, b in zip(left, right, strict=True):
+                index, neighbor = (a, b) if drug_first else (b, a)
+                drug = index_to_drug.get(index)
+                if drug is None:
                     continue
-                if drug in wanted:
-                    writer.writerow([drug, relation, f"{neighbor_type}:{neighbor}",
-                                     neighbor_type, "OGB ogbl-biokg training split"])
-                    rows += 1
+                writer.writerow([drug, relation, f"{neighbor_type}:{neighbor}",
+                                 neighbor_type, "OGB ogbl-biokg"])
+                rows += 1
+                covered.add(drug)
+
     excluded_path = Path(args.out).with_name("excluded_relations.json")
     excluded_path.write_text(json.dumps(sorted(set(excluded)), indent=2))
-    print(f"{rows:,} context edges written -> {args.out}")
+    print(f"{rows:,} context edges for {len(covered):,} drugs -> {args.out}")
     print(f"{len(set(excluded))} drug-drug relations skipped -> {excluded_path}")
-    print("Pass that file to `metadata --excluded-file` so the declaration matches the graph.")
 
 
 # --------------------------------------------------------------------------- metadata
@@ -517,10 +638,15 @@ def main():
     p.add_argument("--validation", type=float, default=0.1)
     p.add_argument("--test", type=float, default=0.1)
     p.add_argument("--seed", type=int, default=42)
+    p.add_argument("--require-molecules", default=None,
+                   help="drugs.csv; keep only pairs where both drugs have a structure")
+    p.add_argument("--require-context", default=None,
+                   help="context.csv; keep only pairs where both drugs have graph context")
     p.set_defaults(func=command_split)
 
     p = sub.add_parser("molecules", help="SMILES for every drug in events.csv")
     p.add_argument("--events", default="data/events.csv")
+    p.add_argument("--slim", default="backend/drugbank_data/drugbank_slim.json")
     p.add_argument("--links", default="backend/drugbank_data/drugbank_all_drug_links.csv")
     p.add_argument("--out", default="data/drugs.csv")
     p.add_argument("--cache", default="data/smiles_cache.json")
@@ -531,7 +657,8 @@ def main():
     p = sub.add_parser("context", help="non-drug BioKG neighbors for each drug")
     p.add_argument("--events", default="data/events.csv")
     p.add_argument("--out", default="data/context.csv")
-    p.add_argument("--repo", default=".")
+    p.add_argument("--slim", default="backend/drugbank_data/drugbank_slim.json")
+    p.add_argument("--root", default="data/ogb", help="where ogbl-biokg is or should be downloaded")
     p.add_argument("--mapping", default=None,
                    help="ogbl-biokg drug_entidx2name.csv.gz; defaults to the dataset root")
     p.set_defaults(func=command_context)
