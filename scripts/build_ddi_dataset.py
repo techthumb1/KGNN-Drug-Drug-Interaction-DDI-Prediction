@@ -417,6 +417,16 @@ def command_split(args):
         before = len(rows)
         rows = [r for r in rows if r[0] in have and r[1] in have]
         print(f"Kept {len(rows):,} of {before:,} pairs with graph context for both drugs")
+    if args.min_pairs:
+        # Rarity is judged after filtering, since a label common in the full export
+        # can be vanishing once pairs without a structure or context are removed.
+        counts = Counter(label for *_, label in rows)
+        keep = {label for label, n in counts.items() if n >= args.min_pairs}
+        dropped = len(counts) - len(keep)
+        rows = [r for r in rows if r[2] in keep]
+        if dropped:
+            print(f"Dropped {dropped} label(s) under --min-pairs {args.min_pairs}; "
+                  f"{len(rows):,} pairs across {len(keep)} labels remain")
     if not rows:
         sys.exit("No pairs survived filtering.")
     ratios = (1 - args.validation - args.test, args.validation, args.test)
@@ -589,7 +599,8 @@ def command_context(args):
 # --------------------------------------------------------------------------- metadata
 
 def command_metadata(args):
-    labels = sorted({label for _, _, label in read_pairs(args.pairs)})
+    with open(args.pairs, newline="", encoding="utf-8") as handle:
+        labels = sorted({row["label"] for row in csv.DictReader(handle)})
     if args.excluded_file:
         excluded = json.loads(Path(args.excluded_file).read_text())
         if not excluded:
@@ -640,6 +651,8 @@ def main():
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--require-molecules", default=None,
                    help="drugs.csv; keep only pairs where both drugs have a structure")
+    p.add_argument("--min-pairs", type=int, default=0,
+                   help="drop labels with fewer pairs than this, after the filters above")
     p.add_argument("--require-context", default=None,
                    help="context.csv; keep only pairs where both drugs have graph context")
     p.set_defaults(func=command_split)
