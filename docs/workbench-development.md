@@ -99,6 +99,25 @@ CSV headers:
 
 Use `train`, `validation` and `test` in the split column. The metadata JSON supplies `schema_version: 1`, `task: "interaction_event"`, `evaluation`, `source`, `license`, the ordered `labels` array and `excluded_context_relations`. The latter lists all target-equivalent DDI relations removed from context. Review that declaration against the source graph; automated checks cannot recognize undeclared semantic equivalents.
 
+`scripts/build_ddi_dataset.py` produces those four files from a DrugBank export, since DrugBank
+states interactions as sentences while this contract needs one categorical event per directed pair.
+It matches ordered sentence templates, takes direction from which drug name fills which slot, drops
+any directed pair carrying two labels rather than choosing one, and writes every unmatched sentence
+to a report for review. The context step skips drug-drug edges and records the relations it skipped
+so `excluded_context_relations` is derived from the graph rather than typed by hand.
+
+```bash
+python scripts/build_ddi_dataset.py label --min-pairs 50
+python scripts/build_ddi_dataset.py split --evaluation one_unseen
+python scripts/build_ddi_dataset.py molecules
+python scripts/build_ddi_dataset.py context
+python scripts/build_ddi_dataset.py metadata --evaluation one_unseen --release 5.1.13
+```
+
+Review `data/unmatched.csv` before trusting the output. DrugBank academic data is CC BY-NC 4.0, so
+the generated files stay out of this repository and any write-up cites Knox C, Wilson M, Klinger CM,
+et al. DrugBank 6.0: the DrugBank Knowledgebase for 2024. Nucleic Acids Res. 2024;52(D1):D1265-D1275.
+
 ```bash
 uv sync --frozen --extra research
 uv run --frozen --extra research python -m workbench.research.prepare import \
