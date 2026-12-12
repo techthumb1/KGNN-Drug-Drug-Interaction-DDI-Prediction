@@ -17,7 +17,7 @@ Open `http://127.0.0.1:8000` and use the simvastatin + clarithromycin example fo
 
 **[Open the live demo](https://kgnn-drug-drug-interaction-ddi-prediction-falling-sunset-9369.fly.dev/)** — publicly hosted on Fly.io.
 
-![BioKG Research Demo — conceptual biomedical network artwork](../public/biokg-research-demo-cover.png)
+![Conceptual biomedical research artwork](../public/workbench-cover.webp)
 
 *Conceptual cover illustration, not a visualization of actual BioKG records or model results.*
 
