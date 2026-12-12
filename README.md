@@ -1,6 +1,6 @@
 # Biomedical Research Workbench and BioKG Demo
 
-![Conceptual biomedical research artwork](public/workbench-cover.webp)
+![BioKG Research Demo — conceptual biomedical network artwork](public/biokg-research-demo-cover.png)
 
 *Conceptual illustration; not model results or a molecular diagram.*
 
@@ -20,8 +20,6 @@ This is a research demonstration, not a clinical decision tool. Source coverage 
 
 The workbench does not serve a new predictor. CSK-inspired multimodal experiments and the pinned official Flock checkpoint adapter are research candidates; compatibility checks do not establish biomedical performance. Earlier TRIX and ULTRA comparisons remain documented alongside the R-GCN baseline.
 
-[Workbench development and experiments](docs/workbench-development.md) · [BioKG evaluation](docs/biokg-model-evaluation.md) · [Original implementation reference](docs/biokg-technical-reference.md)
-
 ## Run locally
 
 ```bash
@@ -35,4 +33,8 @@ Open http://127.0.0.1:8000 and try simvastatin + clarithromycin. Medication sugg
 
 ## Documentation
 
-[Deployment and recovery](docs/workbench-deployment.md)
+- [Workbench development and experiments](docs/workbench-development.md)
+- [BioKG evaluation](docs/biokg-model-evaluation.md)
+- [Validation record](docs/workbench-validation.md)
+- [Deployment and recovery](docs/workbench-deployment.md)
+- [Original implementation reference](docs/biokg-technical-reference.md)
