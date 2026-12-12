@@ -1,6 +1,6 @@
 # Biomedical Research Workbench and BioKG Demo
 
-![BioKG Research Demo — conceptual biomedical network artwork](public/biokg-research-demo-cover.png)
+![Biomedical Research Workbench — conceptual biomedical network artwork](public/workbench-cover-titled.png)
 
 *Conceptual illustration; not model results or a molecular diagram.*
 
