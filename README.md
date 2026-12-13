@@ -31,6 +31,17 @@ uv run --frozen uvicorn workbench.api:app --host 127.0.0.1 --port 8000
 
 Open http://127.0.0.1:8000 and try simvastatin + clarithromycin. Medication suggestions use the original application's `/drugs/search` service in the unified deployment; a standalone workbench accepts typed names when that service is absent.
 
+## Article series
+
+How this project was built, in six parts:
+
+1. [Introduction to Knowledge Graphs in Drug Discovery](https://medium.com/@robinsonjason761/part-1-introduction-to-knowledge-graphs-in-drug-discovery-534990eb0f49?sharedUserId=robinsonjason761)
+2. [Building a Biomedical Knowledge Graph for Drug Discovery](https://medium.com/@robinsonjason761/2-building-a-biomedical-knowledge-graph-for-drug-discovery-aeaef8bd1f30?sharedUserId=robinsonjason761)
+3. [Modeling Drugs with Molecules and Graphs](https://medium.com/@robinsonjason761/part-3-modeling-drugs-with-molecules-and-graphs-88c28e369d1e?sharedUserId=robinsonjason761)
+4. [Tracing Biomedical Evidence](https://medium.com/@robinsonjason761/part-4-tracing-biomedical-evidence-702c4be2a626?sharedUserId=robinsonjason761)
+5. [Building the Research Workbench](https://medium.com/@robinsonjason761/part-5-building-the-research-workbench-263ccd74f35b?sharedUserId=robinsonjason761)
+6. [Evaluating the New Drug Models](https://medium.com/@robinsonjason761/part-6-evaluating-the-new-drug-models-072ca0b66e87?sharedUserId=robinsonjason761)
+
 ## Documentation
 
 - [Workbench development and experiments](docs/workbench-development.md)
